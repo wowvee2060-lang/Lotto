@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}</style>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>สุ่มเลขหวย</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap">
+<style>
+  /* layout: single column; top tabs (สุ่มเลข / บันทึกผล); results as chip grids; hit chips filled with the accent */
+  :root {
+    --bg: #f2f5f4;
+    --surface: #ffffff;
+    --fg: #14211f;
+    --muted: #5b6b68;
+    --line: #d5dedb;
+    --accent: #0c6b5a;
+    --accent-fg: #ffffff;
+    --chip: #e6f1ee;
+    --chip-fg: #0a4d41;
+    --bad: #b3261e;
+    --font-text: "Noto Sans Thai", system-ui, sans-serif;
+    --font-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1816;
+      --surface: #16221f;
+      --fg: #e6f0ed;
+      --muted: #9bb0ab;
+      --line: #263733;
+      --accent: #3fc6a8;
+      --accent-fg: #07201a;
+      --chip: #1d302b;
+      --chip-fg: #bdeadf;
+      --bad: #ff9c94;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1816;
+    --surface: #16221f;
+    --fg: #e6f0ed;
+    --muted: #9bb0ab;
+    --line: #263733;
+    --accent: #3fc6a8;
+    --accent-fg: #07201a;
+    --chip: #1d302b;
+    --chip-fg: #bdeadf;
+    --bad: #ff9c94;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-text);
+    font-size: 16px;
+    line-height: 1.6;
+    padding-block: 24px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .view { display: flex; flex-direction: column; gap: 20px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+  h3 { margin: 0 0 4px; font-size: 1rem; }
+  .sub { color: var(--muted); margin: 4px 0 0; font-size: 0.95rem; }
+
+  .switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 4px;
+  }
+  .switch button {
+    font: inherit; font-weight: 600; font-size: 1rem;
+    border: 0; border-radius: 9px; padding: 10px 8px; min-height: 44px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .count { font-family: var(--font-num); font-size: 0.85rem; margin-left: 4px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .go {
+    font: inherit; font-weight: 700; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--accent-fg);
+    padding: 12px 22px; min-height: 48px; cursor: pointer; flex: 1 1 160px;
+  }
+  .go:disabled { opacity: 0.55; cursor: default; }
+  .toggle { display: flex; gap: 8px; align-items: center; font-size: 0.95rem; min-height: 44px; }
+  .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  .block { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+  .block-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .block-head h2, .h2 { margin: 0; font-size: 1.1rem; }
+  .h2 { margin-bottom: 12px; }
+  .copy {
+    font: inherit; font-size: 0.9rem; font-weight: 600;
+    border: 1px solid var(--line); background: transparent; color: var(--fg);
+    border-radius: 8px; padding: 6px 14px; min-height: 36px; cursor: pointer;
+  }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .chips.sm { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+  .chip {
+    font-family: var(--font-num); font-weight: 600; font-size: 1.15rem;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+    text-align: center; padding: 8px 0; border-radius: 10px;
+    background: var(--chip); color: var(--chip-fg);
+  }
+  .chips.sm .chip { font-size: 1rem; padding: 5px 0; }
+  .chip.hit { background: var(--accent); color: var(--accent-fg); }
+  .chip.hit::after { content: " ✓"; }
+
+  .amt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 0.95rem; }
+  .amt input {
+    font: inherit; font-family: var(--font-num); font-weight: 600; font-size: 1.1rem;
+    width: 6.5rem; min-height: 44px; padding: 6px 10px; text-align: center;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--fg);
+  }
+  .amt input[type="date"] { width: auto; min-width: 11.5rem; font-family: var(--font-text); font-size: 1rem; }
+  .amt .hint { color: var(--muted); font-size: 0.85rem; flex-basis: 100%; }
+  .stats { color: var(--muted); font-size: 0.85rem; margin: 12px 0 0; overflow-wrap: anywhere; }
+  .stats b { font-family: var(--font-num); font-weight: 500; color: var(--fg); }
+  .note { color: var(--muted); font-size: 0.85rem; margin: 0; }
+  .src { color: var(--muted); font-size: 0.8rem; margin: 0; }
+
+  .sgroup + .sgroup { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .srow { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 8px; padding: 8px 0; font-size: 0.95rem; }
+  .srow + .srow { border-top: 1px dashed var(--line); }
+  .sk { color: var(--muted); }
+  .sv b { font-family: var(--font-num); }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+
+  .rec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .rec + .rec { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .rec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rec p { margin: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+  .pill {
+    display: inline-block; font-size: 0.8rem; font-weight: 600; padding: 2px 10px;
+    border-radius: 999px; background: var(--chip); color: var(--chip-fg); margin-left: 6px;
+  }
+  .pill.win { background: var(--accent); color: var(--accent-fg); }
+  .rf { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .fld { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+  .fld input {
+    font-family: var(--font-num); font-weight: 600; font-size: 1.1rem; width: 100%; min-height: 44px;
+    text-align: center; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--fg);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .err { color: var(--bad); font-size: 0.85rem; margin: 0; }
+  summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  details > summary { font-size: 0.95rem; }
+  .ta {
+    width: 100%; min-height: 120px; padding: 10px; font-family: var(--font-num); font-size: 0.85rem;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg);
+  }
+  .bk { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .bk .stats { margin: 0; }
+</style>
+
+</head>
+<body>
+<main>
+  <header>
+    <h1>สุ่มเลขหวย</h1>
+    <p class="sub">เลข 2 ตัว 20 ชุด และเลข 3 ตัว 20 ชุด บันทึกผลเพื่อดูสถิติการถูก</p>
+  </header>
+
+  <div class="switch" role="group" aria-label="เมนู">
+    <button id="t-pick" aria-pressed="true" type="button">สุ่มเลข</button>
+    <button id="t-log" aria-pressed="false" type="button">บันทึกผล<span class="count" id="logCount"></span></button>
+  </div>
+
+  <div class="view" id="v-pick">
+    <div class="switch" role="group" aria-label="เลือกหวย">
+      <button id="b-thai" aria-pressed="true" type="button">หวยไทย</button>
+      <button id="b-lao" aria-pressed="false" type="button">หวยลาว</button>
+    </div>
+
+    <div class="controls">
+      <button class="go" id="go" type="button">สุ่มใหม่</button>
+      <label class="toggle" for="useHist">
+        <input type="checkbox" id="useHist" checked>
+        ใช้สถิติย้อนหลัง
+      </label>
+    </div>
+
+    <section class="block" aria-labelledby="h2">
+      <div class="block-head">
+        <h2 id="h2">เลข 2 ตัว · 20 ชุด</h2>
+        <button class="copy" id="c2" type="button">คัดลอก</button>
+      </div>
+      <label class="amt" for="amt2">
+        จำนวนเงิน
+        <input id="amt2" type="text" inputmode="numeric" pattern="[0-9]*" value="10" autocomplete="off">
+        บาท
+        <span class="hint">คัดลอกเป็นบรรทัดละชุด เช่น 48=10*10 (เว้นว่างไว้จะคัดลอกเฉพาะเลข)</span>
+      </label>
+      <div class="chips" id="out2"></div>
+      <p class="stats" id="st2"></p>
+    </section>
+
+    <section class="block" aria-labelledby="h3">
+      <div class="block-head">
+        <h2 id="h3">เลข 3 ตัว · 20 ชุด</h2>
+        <button class="copy" id="c3" type="button">คัดลอก</button>
+      </div>
+      <label class="amt" for="amt3">
+        จำนวนเงิน
+        <input id="amt3" type="text" inputmode="numeric" pattern="[0-9]*" value="5" autocomplete="off">
+        บาท
+        <span class="hint">คัดลอกเป็นบรรทัดละชุด เช่น 098=5*5 (เว้นว่างไว้จะคัดลอกเฉพาะเลข)</span>
+      </label>
+      <div class="chips" id="out3"></div>
+      <p class="stats" id="st3"></p>
+    </section>
+
+    <section class="block" aria-labelledby="hs">
+      <h2 class="h2" id="hs">บันทึกชุดนี้เพื่อตรวจผล</h2>
+      <label class="amt" for="drawDate">
+        งวดวันที่
+        <input id="drawDate" type="date">
+      </label>
+      <button class="go" id="save" type="button" style="width:100%">บันทึกชุดที่สุ่มได้</button>
+      <p class="stats" id="saveMsg" role="status"></p>
+    </section>
+
+    <p class="note">ผลสลากแต่ละงวดเป็นอิสระต่อกัน เลขที่สุ่มได้ไม่มีโอกาสถูกมากกว่าเลขอื่น สถิติย้อนหลังมีจำนวนงวดน้อย การถ่วงน้ำหนักจึงแทบไม่ต่างจากการสุ่มปกติ</p>
+    <p class="src" id="src"></p>
+  </div>
+
+  <div class="view" id="v-log" hidden>
+    <p class="note" id="storeNote" hidden>เบราว์เซอร์นี้ไม่ให้เก็บข้อมูลถาวร ข้อมูลจะหายเมื่อปิดหน้า กรุณากดคัดลอกข้อมูลสำรองในส่วนด้านล่างไว้</p>
+
+    <section class="block" aria-labelledby="hst">
+      <h2 class="h2" id="hst">สถิติการถูกรางวัล</h2>
+      <div id="stats"></div>
+    </section>
+
+    <section class="block" aria-labelledby="hlg">
+      <h2 class="h2" id="hlg">รายการที่บันทึก</h2>
+      <div id="logList"></div>
+    </section>
+
+    <details class="block" id="backup">
+      <summary>สำรองและนำเข้าข้อมูล</summary>
+      <div class="bk">
+        <p class="note">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย กดคัดลอก JSON ไปเก็บไว้ แล้ววางกลับในช่องนี้พร้อมกดนำเข้า CSV ใช้เปิดในตารางคำนวณเพื่อวิเคราะห์</p>
+        <textarea class="ta" id="bk" rows="6" aria-label="ข้อมูลสำรอง" placeholder="วางข้อมูลสำรอง (JSON) ที่นี่แล้วกดนำเข้า"></textarea>
+        <div class="row">
+          <button class="copy" id="bkJson" type="button">คัดลอก JSON</button>
+          <button class="copy" id="bkCsv" type="button">คัดลอก CSV</button>
+          <button class="copy" id="bkImp" type="button">นำเข้าจากช่องนี้</button>
+        </div>
+        <p class="stats" id="bkMsg" role="status"></p>
+      </div>
+    </details>
+  </div>
+</main>
+
+<script>
+(function () {
+  var DATA = {
+    thai: {
+      name: "หวยไทย",
+      draws: 8,
+      range: "1 ส.ค. – 16 พ.ย. 2569 (8 งวด)",
+      two: "06 85 48 70 64 04 53 69".split(" "),
+      three: ("938 300 402 791 060 257 731 413 " +
+              "101 950 392 912 521 346 429 672 " +
+              "106 393 171 058 266 136 937 154 " +
+              "782 804 255 396 041 740 094 039").split(" ")
+    },
+    lao: {
+      name: "หวยลาว",
+      draws: 40,
+      range: "17 ส.ค. – 10 พ.ย. 2569 (40 งวด, มีช่องว่างบางช่วง)",
+      two: ("46 38 98 79 08 13 55 06 94 18 31 52 61 58 58 92 47 98 90 78 " +
+            "49 44 50 28 16 43 35 87 88 51 23 59 23 00 52 53 90 63 22 07").split(" "),
+      three: ("546 038 098 079 808 713 155 206 294 618 331 052 261 358 658 592 647 998 090 878 " +
+              "249 344 350 128 816 743 735 187 088 351 623 759 523 600 552 253 900 063 222 707").split(" ")
+    }
+  };
+  var SETS = 20;
+  var KEY = "lotto-log-v1";
+  var NAMES = { thai: "หวยไทย", lao: "หวยลาว" };
+  var current = "thai";
+  var last = { 2: [], 3: [] };
+  var store = [];
+  var storageOK = true;
+  var savedThis = false;
+  var editing = {};
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function isDigits(s, n) { return typeof s === "string" && new RegExp("^\\d{" + n + "}$").test(s); }
+  function cleanAmt(v) { return String(v == null ? "" : v).replace(/\D/g, "").replace(/^0+/, "").slice(0, 9); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+
+  /* วันที่งวดถัดไป: หวยไทยออกวันที่ 1 และ 16, หวยลาวออกวันจันทร์–ศุกร์ */
+  function nextDraw(k) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (var i = 0; i < 40; i++) {
+      var ok = k === "thai" ? (d.getDate() === 1 || d.getDate() === 16) : (d.getDay() >= 1 && d.getDay() <= 5);
+      if (ok) return iso(d);
+      d.setDate(d.getDate() + 1);
+    }
+    return iso(new Date());
+  }
+  function fmtDate(s) {
+    var p = String(s).split("-");
+    if (p.length !== 3) return s;
+    try {
+      return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
+    } catch (e) { return s; }
+  }
+
+  /* ---------- สุ่มเลข ---------- */
+  function count(list) {
+    var m = {};
+    list.forEach(function (n) { m[n] = (m[n] || 0) + 1; });
+    return m;
+  }
+
+  function pick(digits, hist) {
+    var size = Math.pow(10, digits), space = [], weights = [], total = 0, i;
+    for (i = 0; i < size; i++) {
+      var s = String(i);
+      while (s.length < digits) s = "0" + s;
+      var w = hist ? (hist[s] || 0) + 1 : 1;
+      space.push(s); weights.push(w); total += w;
+    }
+    var chosen = {}, n = 0;
+    while (n < SETS) {
+      var r = Math.random() * total, acc = 0, idx = 0;
+      for (idx = 0; idx < size; idx++) {
+        acc += weights[idx];
+        if (r < acc) break;
+      }
+      if (idx >= size) idx = size - 1;
+      if (!chosen[space[idx]]) { chosen[space[idx]] = true; n++; }
+    }
+    return Object.keys(chosen).sort();
+  }
+
+  function topText(hist) {
+    return Object.keys(hist)
+      .sort(function (a, b) { return hist[b] - hist[a] || (a < b ? -1 : 1); })
+      .slice(0, 5)
+      .map(function (k) { return "<b>" + k + "</b>(" + hist[k] + ")"; })
+      .join(" ");
+  }
+
+  function render() {
+    var d = DATA[current];
+    var use = $("useHist").checked;
+    var h2 = use ? count(d.two) : null;
+    var h3 = use ? count(d.three) : null;
+    last[2] = pick(2, h2);
+    last[3] = pick(3, h3);
+    [2, 3].forEach(function (k) {
+      $("out" + k).innerHTML = last[k]
+        .map(function (n) { return '<div class="chip">' + n + "</div>"; }).join("");
+    });
+    $("st2").innerHTML = use ? "ออกบ่อยในสถิติ: " + topText(h2) : "สุ่มเท่ากันทุกเลข";
+    $("st3").innerHTML = use ? "ออกบ่อยในสถิติ: " + topText(h3) : "สุ่มเท่ากันทุกเลข";
+    $("src").textContent = d.name + " · สถิติย้อนหลัง " + d.range;
+    savedThis = false;
+    $("save").disabled = false;
+    $("save").textContent = "บันทึกชุดที่สุ่มได้";
+    $("saveMsg").textContent = "";
+  }
+
+  function setLottery(k) {
+    current = k;
+    $("b-thai").setAttribute("aria-pressed", k === "thai");
+    $("b-lao").setAttribute("aria-pressed", k === "lao");
+    $("drawDate").value = nextDraw(k);
+    render();
+  }
+
+  function copyTo(text, btn, idle) {
+    function flash(msg) {
+      btn.textContent = msg;
+      setTimeout(function () { btn.textContent = idle; }, 1500);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      flash(ok ? "คัดลอกแล้ว" : "คัดลอกไม่ได้");
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { flash("คัดลอกแล้ว"); }, fallback);
+    } catch (e) { fallback(); }
+  }
+
+  function copyPicks(k, btn) {
+    var amt = cleanAmt($("amt" + k).value);
+    var text = last[k].map(function (n) {
+      return amt ? n + "=" + amt + "*" + amt : n;
+    }).join("\n");
+    copyTo(text, btn, "คัดลอก");
+  }
+
+  /* ---------- เก็บข้อมูล ---------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      store = (Array.isArray(arr) ? arr : []).map(clean).filter(Boolean);
+    } catch (e) { storageOK = false; store = []; }
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); storageOK = true; }
+    catch (e) { storageOK = false; }
+  }
+
+  function clean(r) {
+    if (!r || typeof r !== "object") return null;
+    if (r.lot !== "thai" && r.lot !== "lao") return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) return null;
+    function okList(a, n) {
+      return Array.isArray(a) && a.length > 0 && a.length <= 200 && a.every(function (x) { return isDigits(x, n); });
+    }
+    if (!okList(r.two, 2) || !okList(r.three, 3)) return null;
+    var id = String(r.id || "").replace(/[^\w-]/g, "").slice(0, 40) || uid();
+    var out = {
+      id: id, lot: r.lot, date: r.date, created: Number(r.created) || Date.now(),
+      amt2: cleanAmt(r.amt2), amt3: cleanAmt(r.amt3),
+      two: r.two.slice(), three: r.three.slice(), result: null
+    };
+    var x = r.result;
+    if (x && typeof x === "object") {
+      if (r.lot === "thai" && isDigits(x.l2, 2) && okList(x.f3, 3) && x.f3.length === 2 && okList(x.l3, 3) && x.l3.length === 2) {
+        out.result = { l2: x.l2, f3: x.f3.slice(), l3: x.l3.slice() };
+      } else if (r.lot === "lao" && isDigits(x.four, 4)) {
+        out.result = { four: x.four };
+      }
+    }
+    return out;
+  }
+
+  function sorted() {
+    return store.slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created;
+    });
+  }
+
+  /* ผลรางวัลที่ใช้เทียบ: ไทย 2 ตัว = เลขท้าย 2 ตัว, 3 ตัว = เลขหน้า/ท้าย 3 ตัวทั้ง 4 ชุด; ลาว = 2 และ 3 หลักท้ายของเลข 4 ตัว */
+  function winners(rec) {
+    var r = rec.result;
+    if (!r) return null;
+    if (rec.lot === "thai") return { two: [r.l2], three: [].concat(r.f3, r.l3) };
+    return { two: [r.four.slice(2)], three: [r.four.slice(1)] };
+  }
+  function hitsOf(rec) {
+    var w = winners(rec);
+    if (!w) return null;
+    return {
+      h2: rec.two.filter(function (n) { return w.two.indexOf(n) >= 0; }),
+      h3: rec.three.filter(function (n) { return w.three.indexOf(n) >= 0; })
+    };
+  }
+
+  /* ---------- หน้าบันทึกผล ---------- */
+  function statGroup(lot) {
+    var rounds = 0, pending = 0, r2 = 0, r3 = 0, p2 = 0, p3 = 0, n2 = [], n3 = [];
+    store.forEach(function (rec) {
+      if (rec.lot !== lot) return;
+      var h = hitsOf(rec);
+      if (!h) { pending++; return; }
+      rounds++;
+      if (h.h2.length) { r2++; p2 += h.h2.length; n2 = n2.concat(h.h2); }
+      if (h.h3.length) { r3++; p3 += h.h3.length; n3 = n3.concat(h.h3); }
+    });
+    /* ค่าอ้างอิงถ้าสุ่มล้วน: 20 เลขจาก 100 = 20%; เลข 3 ตัวไทยมี 4 ชุดรางวัล ≈ 20×4/1000 = 8%, ลาว 1 ชุด = 2% */
+    var base2 = SETS;
+    var base3 = SETS * (lot === "thai" ? 4 : 1) / 10;
+    function pct(a) { return (rounds ? Math.round(a / rounds * 100) : 0) + "%"; }
+    function row(label, r, p, nums, base) {
+      return '<div class="srow"><div class="sk">' + label + '</div><div class="sv">' +
+        "ถูก <b>" + r + "</b> จาก " + rounds + " งวด (" + pct(r) + ") · รวม " + p + " ตัว" +
+        '<br><span class="muted">ถ้าสุ่มล้วนคาดว่าได้ ≈ ' + base + "% ต่องวด</span>" +
+        (nums.length ? "<br>เลขที่ถูก: <b>" + nums.map(esc).join(", ") + "</b>" : "") +
+        "</div></div>";
+    }
+    var html = '<div class="sgroup"><h3>' + NAMES[lot] + "</h3>";
+    if (rounds) {
+      html += row("เลข 2 ตัว", r2, p2, n2, base2) + row("เลข 3 ตัว", r3, p3, n3, base3);
+    } else {
+      html += '<p class="stats" style="margin-top:4px">ยังไม่มีงวดที่ตรวจผล</p>';
+    }
+    if (pending) html += '<p class="stats" style="margin-top:4px">รอตรวจผล ' + pending + " งวด</p>";
+    return html + "</div>";
+  }
+
+  function chipsHtml(list, hits) {
+    return list.map(function (n) {
+      return '<div class="chip' + (hits && hits.indexOf(n) >= 0 ? " hit" : "") + '">' + esc(n) + "</div>";
+    }).join("");
+  }
+
+  function fld(id, key, label, val, len) {
+    return '<label class="fld" for="f-' + id + "-" + key + '">' + label +
+      '<input id="f-' + id + "-" + key + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="' + len +
+      '" autocomplete="off" value="' + esc(val || "") + '"></label>';
+  }
+
+  function formHtml(rec) {
+    var r = rec.result, id = rec.id, h;
+    if (rec.lot === "thai") {
+      h = fld(id, "l2", "เลขท้าย 2 ตัว", r && r.l2, 2) +
+        fld(id, "f3a", "เลขหน้า 3 ตัว (1)", r && r.f3[0], 3) + fld(id, "f3b", "เลขหน้า 3 ตัว (2)", r && r.f3[1], 3) +
+        fld(id, "l3a", "เลขท้าย 3 ตัว (1)", r && r.l3[0], 3) + fld(id, "l3b", "เลขท้าย 3 ตัว (2)", r && r.l3[1], 3);
+    } else {
+      h = fld(id, "four", "เลขหวยลาว 4 ตัว", r && r.four, 4);
+    }
+    return '<div class="rf">' + h + "</div>" +
+      '<p class="err" id="e-' + id + '" role="alert"></p>' +
+      '<div class="row"><button class="go" type="button" data-act="check" data-id="' + id + '" style="flex:0 1 auto">ตรวจผล</button>' +
+      (rec.result ? '<button class="copy" type="button" data-act="cancel" data-id="' + id + '">ยกเลิก</button>' : "") + "</div>";
+  }
+
+  function resultText(rec) {
+    var r = rec.result;
+    if (rec.lot === "thai") {
+      return "ผลที่ออก: ท้าย 2 ตัว " + r.l2 + " · หน้า 3 ตัว " + r.f3.join(", ") + " · ท้าย 3 ตัว " + r.l3.join(", ");
+    }
+    return "ผลที่ออก: " + r.four;
+  }
+
+  function recHtml(rec) {
+    var h = hitsOf(rec), id = rec.id;
+    var any = h && (h.h2.length || h.h3.length);
+    var pill = !h ? '<span class="pill">รอตรวจผล</span>' : any ? '<span class="pill win">ถูก</span>' : '<span class="pill">ไม่ถูก</span>';
+    var amt = (rec.amt2 || rec.amt3)
+      ? "<p>ยอด: " + (rec.amt2 ? "2 ตัว " + rec.amt2 + "*" + rec.amt2 : "") +
+        (rec.amt2 && rec.amt3 ? " · " : "") + (rec.amt3 ? "3 ตัว " + rec.amt3 + "*" + rec.amt3 : "") + "</p>"
+      : "";
+    var body = "";
+    if (!h || editing[id]) {
+      body = formHtml(rec);
+    } else {
+      body = "<p>" + esc(resultText(rec)) + "</p>" +
+        "<p>เลข 2 ตัว: <b>" + (h.h2.length ? esc(h.h2.join(", ")) : "ไม่ถูก") + "</b> · เลข 3 ตัว: <b>" +
+        (h.h3.length ? esc(h.h3.join(", ")) : "ไม่ถูก") + "</b></p>" +
+        '<div class="row"><button class="copy" type="button" data-act="edit" data-id="' + id + '">แก้ผล</button></div>';
+    }
+    return '<article class="rec">' +
+      '<div class="rec-head"><div><b>' + NAMES[rec.lot] + "</b> · งวด " + esc(fmtDate(rec.date)) + pill + "</div>" +
+      '<button class="copy" type="button" data-act="del" data-id="' + id + '">ลบ</button></div>' +
+      amt + body +
+      "<details><summary>ดูเลขที่บันทึก (2 ตัว " + rec.two.length + " · 3 ตัว " + rec.three.length + ")</summary>" +
+      '<div class="chips sm">' + chipsHtml(rec.two, h && h.h2) + "</div>" +
+      '<div class="chips sm" style="margin-top:8px">' + chipsHtml(rec.three, h && h.h3) + "</div></details>" +
+      "</article>";
+  }
+
+  function renderLog() {
+    $("stats").innerHTML = statGroup("thai") + statGroup("lao");
+    var list = sorted();
+    $("logList").innerHTML = list.length
+      ? list.map(recHtml).join("")
+      : '<p class="stats" style="margin:0">ยังไม่มีข้อมูล สุ่มเลขแล้วกด "บันทึกชุดที่สุ่มได้" เพื่อเก็บไว้ตรวจผลทีหลัง</p>';
+    $("logCount").textContent = store.length ? "(" + store.length + ")" : "";
+    $("storeNote").hidden = storageOK;
+  }
+
+  function checkResult(id) {
+    var rec = store.filter(function (r) { return r.id === id; })[0];
+    if (!rec) return;
+    function val(k) { return ($("f-" + id + "-" + k).value || "").trim(); }
+    var err = $("e-" + id), res;
+    if (rec.lot === "thai") {
+      var l2 = val("l2"), f3 = [val("f3a"), val("f3b")], l3 = [val("l3a"), val("l3b")];
+      var ok = isDigits(l2, 2) && f3.concat(l3).every(function (v) { return isDigits(v, 3); });
+      if (!ok) { err.textContent = "กรอกให้ครบ: เลขท้าย 2 ตัว (2 หลัก) และเลข 3 ตัวอีก 4 ช่อง (ช่องละ 3 หลัก)"; return; }
+      res = { l2: l2, f3: f3, l3: l3 };
+    } else {
+      var four = val("four");
+      if (!isDigits(four, 4)) { err.textContent = "กรอกเลข 4 ตัวให้ครบ 4 หลัก"; return; }
+      res = { four: four };
+    }
+    rec.result = res;
+    delete editing[id];
+    persist();
+    renderLog();
+  }
+
+  function csvText() {
+    var rows = ["lottery,draw_date,digits,number,amount,checked,hit"];
+    sorted().forEach(function (rec) {
+      var h = hitsOf(rec);
+      [[2, rec.two, rec.amt2, h && h.h2], [3, rec.three, rec.amt3, h && h.h3]].forEach(function (g) {
+        g[1].forEach(function (n) {
+          rows.push([rec.lot, rec.date, g[0], n, g[2], h ? 1 : 0, h ? (g[3].indexOf(n) >= 0 ? 1 : 0) : ""].join(","));
+        });
+      });
+    });
+    return rows.join("\n");
+  }
+
+  function importText(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return "อ่านข้อมูลไม่ได้ ตรวจว่าวาง JSON ครบทั้งก้อน"; }
+    var arr = Array.isArray(data) ? data : (data && data.records);
+    if (!Array.isArray(arr)) return "ไม่พบรายการในข้อมูลที่วาง";
+    var added = 0;
+    arr.forEach(function (r) {
+      var c = clean(r);
+      if (!c) return;
+      var i = store.map(function (s) { return s.id; }).indexOf(c.id);
+      if (i >= 0) store[i] = c; else store.push(c);
+      added++;
+    });
+    persist();
+    renderLog();
+    return "นำเข้า " + added + " รายการ";
+  }
+
+  /* ---------- เมนูและปุ่ม ---------- */
+  function showView(v) {
+    $("v-pick").hidden = v !== "pick";
+    $("v-log").hidden = v !== "log";
+    $("t-pick").setAttribute("aria-pressed", v === "pick");
+    $("t-log").setAttribute("aria-pressed", v === "log");
+  }
+
+  $("t-pick").addEventListener("click", function () { showView("pick"); });
+  $("t-log").addEventListener("click", function () { showView("log"); });
+  $("b-thai").addEventListener("click", function () { setLottery("thai"); });
+  $("b-lao").addEventListener("click", function () { setLottery("lao"); });
+  $("go").addEventListener("click", render);
+  $("useHist").addEventListener("change", render);
+  $("c2").addEventListener("click", function () { copyPicks(2, this); });
+  $("c3").addEventListener("click", function () { copyPicks(3, this); });
+
+  $("save").addEventListener("click", function () {
+    var date = $("drawDate").value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $("saveMsg").textContent = "เลือกวันที่งวดก่อนกดบันทึก"; return; }
+    if (savedThis) return;
+    store.push({
+      id: uid(), lot: current, date: date, created: Date.now(),
+      amt2: cleanAmt($("amt2").value), amt3: cleanAmt($("amt3").value),
+      two: last[2].slice(), three: last[3].slice(), result: null
+    });
+    persist();
+    renderLog();
+    savedThis = true;
+    this.disabled = true;
+    this.textContent = "บันทึกชุดนี้แล้ว";
+    $("saveMsg").textContent = "บันทึกแล้ว เมื่อผลออกให้ไปที่แท็บ บันทึกผล เพื่อใส่เลขที่ออกและตรวจผล";
+  });
+
+  $("logList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (!b) return;
+    var id = b.dataset.id, act = b.dataset.act;
+    if (act === "del") {
+      if (b.dataset.sure) {
+        store = store.filter(function (r) { return r.id !== id; });
+        persist();
+        renderLog();
+      } else {
+        b.dataset.sure = "1";
+        b.textContent = "กดอีกครั้งเพื่อลบ";
+        setTimeout(function () {
+          if (b.isConnected) { delete b.dataset.sure; b.textContent = "ลบ"; }
+        }, 4000);
+      }
+    } else if (act === "edit") { editing[id] = true; renderLog(); }
+    else if (act === "cancel") { delete editing[id]; renderLog(); }
+    else if (act === "check") { checkResult(id); }
+  });
+  $("logList").addEventListener("input", function (e) {
+    if (e.target.matches(".fld input")) e.target.value = e.target.value.replace(/\D/g, "");
+  });
+
+  $("bkJson").addEventListener("click", function () {
+    var t = JSON.stringify({ version: 1, records: store }, null, 1);
+    $("bk").value = t;
+    copyTo(t, this, "คัดลอก JSON");
+  });
+  $("bkCsv").addEventListener("click", function () {
+    var t = csvText();
+    $("bk").value = t;
+    copyTo(t, this, "คัดลอก CSV");
+  });
+  $("bkImp").addEventListener("click", function () {
+    $("bkMsg").textContent = importText($("bk").value);
+  });
+
+  load();
+  setLottery("thai");
+  renderLog();
+})();
+</script>
+</body>
+</html>
